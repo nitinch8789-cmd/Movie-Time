@@ -41,6 +41,10 @@ class MainActivity : Activity() {
                     assetLoader.shouldInterceptRequest(request.url)
                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest): Boolean {
                     val uri = request.url
+                    if (uri.scheme == "https" && uri.host in setOf("youtube.com", "www.youtube.com", "m.youtube.com", "accounts.google.com")) {
+                        startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri))
+                        return true
+                    }
                     return uri.scheme != "https" || uri.host != "appassets.androidplatform.net"
                 }
             }
