@@ -6,7 +6,6 @@
         android:allowBackup="false"
         android:usesCleartextTraffic="false"
         android:label="Movie Time"
-        android:banner="@drawable/tv_banner"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity
             android:name=".MainActivity"
