@@ -39,9 +39,9 @@ button:focus-visible,input:focus-visible,.card:focus-visible{outline:3px solid v
 <div class="chips" id="chips"></div>
 <section class="hero"><div class="eyebrow">YOUR VIDEO WORLD</div><h1 id="heroTitle">Discover something great.</h1><p id="heroText">Explore videos, creators, music, live streams and more.</p></section>
 <section class="playerbox" id="playerBox"><iframe class="player" id="ytPlayer" title="YouTube player" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe><div class="playerbar"><strong id="playingTitle">Now playing</strong><button id="closePlayer">Close player</button></div></section>
-<div class="section"><h2 id="sectionTitle">Explore categories</h2><span class="muted">Choose a topic</span></div>
+<div class="section"><h2 id="sectionTitle">Explore categories</h2><span class="muted" id="resultStatus">YouTube videos</span></div>
 <section class="grid" id="grid"></section>
-<div class="note"><b>Account and playback</b><br>Sign in opens the official YouTube/Google sign-in page outside this app. This first build does not yet receive Google account tokens or load private subscriptions/history. YouTube videos play in the embedded official player when embedding is allowed. Some videos may be unavailable due to age, region or owner restrictions. No video downloading or ad blocking is provided.</div>
+<div class="note"><b>YouTube playback</b><br>Search results are loaded from the YouTube Data API when a key is configured. Videos play in the official embedded player where embedding is allowed. Some videos may be restricted by age, region or owner settings. No downloading or ad blocking.</div>
 </main></div>
 <nav class="mobile-nav"><div class="nav active" data-page="Home"><b>⌂</b>Home</div><div class="nav" data-page="Explore"><b>◉</b>Explore</div><div class="nav" data-page="Subscriptions"><b>▤</b>Subscriptions</div><div class="nav" data-page="You"><b>◉</b>You</div></nav>
 </div>
@@ -61,9 +61,36 @@ const cards=[
 ];
 let active="All";
 const chips=document.getElementById("chips"),grid=document.getElementById("grid");
-function searchYouTube(q){location.href="https://www.youtube.com/results?search_query="+encodeURIComponent(q)}
-function drawChips(){chips.innerHTML=topics.map(t=>'<button class="chip '+(active===t?'active':'')+'" data-topic="'+t+'">'+t+'</button>').join("");chips.querySelectorAll("button").forEach(b=>b.onclick=()=>{active=b.dataset.topic;drawChips();drawCards();if(active!=="All")searchYouTube(active+" videos")})}
-function drawCards(){const q=document.getElementById("q").value.trim().toLowerCase();const rows=cards.filter(c=>(active==="All"||c[0]===active)&&(!q||c.join(" ").toLowerCase().includes(q)));grid.innerHTML=rows.length?rows.map((c,i)=>'<article class="card" tabindex="0"><div class="poster" style="background:linear-gradient('+(125+i*17)+'deg,'+["#51303b,#20232b","#314754,#171a22","#44365b,#171a22","#4a4430,#171a22"][i%4]+')"></div><h3>'+c[0]+'</h3><p>'+c[1]+'</p><button data-query="'+c[2]+'">Browse videos</button></article>').join(""):'<div class="empty">No matching categories found.</div>';grid.querySelectorAll("button").forEach(b=>b.onclick=()=>searchYouTube(b.dataset.query));grid.querySelectorAll(".card").forEach((c,i)=>{c.onclick=e=>{if(e.target.tagName!=="BUTTON")searchYouTube(rows[i][2])};c.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();searchYouTube(rows[i][2])}}})}
+let youtubeKey="";
+try { youtubeKey=window.MovieTimeConfig ? window.MovieTimeConfig.apiKey() : ""; } catch(e) {}
+async function searchYouTube(q){
+ const status=document.getElementById("resultStatus");
+ document.getElementById("sectionTitle").textContent=q ? "Results for: "+q : "Popular videos";
+ if(!youtubeKey){status.textContent="API key needed";grid.innerHTML='<div class="empty">Add a YouTube Data API key in GitHub Actions Secrets as YOUTUBE_API_KEY, then rebuild the APK to show real videos here.</div>';return;}
+ status.textContent="Loading videos…"; grid.innerHTML='<div class="empty">Loading YouTube videos…</div>';
+ try {
+  const url="https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=24&safeSearch=moderate&q="+encodeURIComponent(q||"popular videos")+"&key="+encodeURIComponent(youtubeKey);
+  const response=await fetch(url); const data=await response.json();
+  if(!response.ok) throw new Error(data.error?.message||"YouTube API request failed");
+  const videos=data.items||[];
+  if(!videos.length){status.textContent="No results";grid.innerHTML='<div class="empty">No videos found.</div>';return;}
+  status.textContent=videos.length+" videos";
+  grid.innerHTML=videos.map(v=>{
+   const s=v.snippet||{}, id=v.id&&v.id.videoId, thumb=s.thumbnails&&(s.thumbnails.high||s.thumbnails.medium||s.thumbnails.default);
+   const title=(s.title||"YouTube video").replace(/[&<>"]/g,"");
+   const channel=(s.channelTitle||"YouTube channel").replace(/[&<>"]/g,"");
+   const image=thumb?thumb.url:"";
+   return '<article class="card" tabindex="0" data-id="'+id+'" data-title="'+title+'"><div class="poster" style="background:#222 url('+image+') center/cover no-repeat"></div><h3>'+title+'</h3><p>'+channel+'</p><button class="playResult">Play here ▶</button></article>';
+  }).join("");
+  grid.querySelectorAll(".card").forEach(card=>{
+   const start=()=>play(card.dataset.id,card.dataset.title);
+   card.querySelector("button").onclick=start;
+   card.onclick=e=>{if(e.target.tagName!=="BUTTON")start()};
+   card.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();start()}};
+  });
+ } catch(e) { status.textContent="Could not load"; grid.innerHTML='<div class="empty">YouTube error: '+String(e.message||e)+'</div>'; }
+}
+function drawChips(){chips.innerHTML=topics.map(t=>'<button class="chip '+(active===t?'active':'')+'" data-topic="'+t+'">'+t+'</button>').join("");chips.querySelectorAll("button").forEach(b=>b.onclick=()=>{active=b.dataset.topic;drawChips();drawCards();searchYouTube(active==="All"?"popular videos":active+" videos")})}
 function videoId(v){let s=v.trim();if(/^[\w-]{11}$/.test(s))return s;try{let u=new URL(s);if(u.hostname==="youtu.be")return u.pathname.split("/").filter(Boolean)[0]||null;if(u.hostname.endsWith("youtube.com")){if(u.pathname==="/watch")return u.searchParams.get("v");let p=u.pathname.split("/").filter(Boolean);if(["embed","shorts","live"].includes(p[0]))return p[1]||null}}catch(e){}return null}
 function play(id,title){if(!/^[\w-]{11}$/.test(id||""))return;document.getElementById("ytPlayer").src="https://www.youtube-nocookie.com/embed/"+id+"?playsinline=1";document.getElementById("playingTitle").textContent=title||"Now playing";document.getElementById("playerBox").style.display="block";document.getElementById("playerBox").scrollIntoView({behavior:"smooth",block:"center"})}
 document.getElementById("closePlayer").onclick=()=>{document.getElementById("ytPlayer").src="";document.getElementById("playerBox").style.display="none"};
@@ -74,5 +101,5 @@ document.getElementById("signIn").onclick=()=>location.href="https://accounts.go
 document.getElementById("voice").onclick=()=>document.getElementById("q").focus();
 document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{let p=b.dataset.page;document.querySelectorAll("[data-page]").forEach(x=>x.classList.toggle("active",x===b));document.getElementById("heroTitle").textContent=p==="Home"?"Discover something great.":p;document.getElementById("heroText").textContent=p==="Subscriptions"?"Sign in on YouTube to see your subscribed channels.":"Explore videos and creators on YouTube.";if(p==="Subscriptions")searchYouTube("YouTube subscriptions");else if(p==="History"||p==="Watch Later"||p==="Liked videos"||p==="Playlists"||p==="You")location.href="https://www.youtube.com/"+({History:"feed/history","Watch Later":"playlist?list=WL","Liked videos":"playlist?list=LL",Playlists:"feed/playlists",You:"account"}[p]||"");else if(p==="Shorts")searchYouTube("YouTube Shorts");else if(p==="Explore")searchYouTube("trending videos")});
 document.getElementById("q").addEventListener("input",()=>{});
-drawChips();drawCards();
+drawChips();searchYouTube("popular videos");
 </script></body></html>
