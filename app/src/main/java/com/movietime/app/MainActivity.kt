@@ -10,6 +10,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.JavascriptInterface
 import androidx.webkit.WebViewAssetLoader
 
 class MainActivity : Activity() {
@@ -49,10 +50,16 @@ class MainActivity : Activity() {
                 }
             }
         }
+        webView.addJavascriptInterface(YouTubeConfig(), "MovieTimeConfig")
         CookieManager.getInstance().setAcceptCookie(true)
         setContentView(webView)
         webView.requestFocus(View.FOCUS_DOWN)
         webView.loadUrl("https://appassets.androidplatform.net/assets/index.html")
+    }
+
+    inner class YouTubeConfig {
+        @JavascriptInterface
+        fun apiKey(): String = BuildConfig.YOUTUBE_API_KEY
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
