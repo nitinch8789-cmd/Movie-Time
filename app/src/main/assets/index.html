@@ -12,6 +12,12 @@
 <body><main class="app">
 <header class="top"><div class="brand"><span class="play"></span>YT Video Hub</div><div class="actions"><button class="iconbtn" id="voice" aria-label="Voice search">♩</button><button class="iconbtn" id="openYT" aria-label="Open YouTube">▶</button></div></header>
 <div class="searchbar"><div class="search"><input id="q" placeholder="Search videos on YouTube" aria-label="Search videos"><button id="searchBtn" aria-label="Search">⌕</button></div><button class="mic" id="mic" aria-label="Open YouTube">🎙</button></div>
+<section style="margin:18px 0 22px;padding:14px;background:#1c1c1c;border:1px solid #333;border-radius:14px">
+<div style="font-size:17px;font-weight:750;margin-bottom:10px">Play a YouTube video here</div>
+<div style="display:flex;gap:8px"><input id="videoUrl" placeholder="Paste YouTube video link or ID" style="min-width:0;flex:1;background:#111;border:1px solid #444;border-radius:9px;color:#fff;padding:12px"><button id="playVideo" style="border:0;border-radius:9px;background:#ff0033;color:white;padding:0 16px;font-weight:750">Play</button></div>
+<div id="playerWrap" style="display:none;margin-top:12px;aspect-ratio:16/9;background:#000;border-radius:10px;overflow:hidden"><iframe id="ytPlayer" title="YouTube video player" width="100%" height="100%" style="border:0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>
+<div style="color:#aaa;font-size:12px;line-height:1.5;margin-top:9px">Paste a YouTube video URL to play it inside this app. Some videos may block embedded playback because of uploader settings, age limits or regional restrictions.</div>
+</section>
 <div class="chips" id="chips"></div>
 <div class="section"><h2 id="heading">Explore videos</h2><small>Open in YouTube</small></div>
 <section class="grid" id="videos"></section>
@@ -38,5 +44,26 @@ const suggestions=[
 ];
 function drawVideos(){const q=document.getElementById("q").value.trim();document.getElementById("heading").textContent=active==="All"?"Explore videos":active+" videos";const list=suggestions.filter(x=>(active==="All"||x[0]===active)&&(!q||x.join(" ").toLowerCase().includes(q.toLowerCase())));if(!list.length){grid.innerHTML='<div class="empty">No matching category. Press Search to search all YouTube videos.</div>';return}grid.innerHTML=list.map((x,i)=>'<article class="video"><div class="thumb" style="background:linear-gradient('+(130+i*19)+'deg,'+["#4b2525,#1b1b1b","#243f4a,#171717","#3b3155,#171717","#4b4430,#171717"][i%4]+')"><span class="bigplay"></span><span class="duration">YouTube ↗</span></div><div class="details"><div class="avatar">'+x[0].charAt(0)+'</div><div><p class="vtitle">'+x[1]+'</p><div class="meta">'+x[2]+'<br>Search official videos on YouTube</div><button class="watch" data-term="'+x[3]+'">Watch on YouTube ↗</button></div><button class="more" aria-label="More">⋮</button></div></article>').join("");grid.querySelectorAll(".watch").forEach(b=>b.onclick=()=>ytSearch(b.dataset.term));grid.querySelectorAll(".thumb").forEach((b,i)=>b.onclick=()=>ytSearch(list[i][3]))}
 function doSearch(){const q=document.getElementById("q").value.trim();if(q)ytSearch(q);else ytSearch("trending videos")}
-document.getElementById("searchBtn").onclick=doSearch;document.getElementById("q").addEventListener("keydown",e=>{if(e.key==="Enter")doSearch()});document.getElementById("openYT").onclick=()=>{window.location.href="https://www.youtube.com"};document.getElementById("mic").onclick=()=>{window.location.href="https://www.youtube.com"};document.getElementById("voice").onclick=()=>{window.location.href="https://www.youtube.com"};document.querySelectorAll(".nav").forEach(n=>n.onclick=()=>{if(n.dataset.tab==="Shorts")ytSearch("YouTube Shorts");else if(n.dataset.tab==="Subscriptions")window.location.href="https://www.youtube.com/feed/subscriptions";else if(n.dataset.tab==="You")window.location.href="https://www.youtube.com/account";else window.location.href="https://www.youtube.com"});drawChips();drawVideos();
+document.getElementById("searchBtn").onclick=doSearch;document.getElementById("q").addEventListener("keydown",e=>{if(e.key==="Enter")doSearch()});function extractVideoId(value){
+ const s=value.trim();
+ if(/^[a-zA-Z0-9_-]{11}$/.test(s)) return s;
+ try{
+  const u=new URL(s);
+  if(u.hostname==="youtu.be") return u.pathname.split("/").filter(Boolean)[0]||null;
+  if(u.hostname.endsWith("youtube.com")){
+   if(u.pathname==="/watch") return u.searchParams.get("v");
+   const p=u.pathname.split("/").filter(Boolean);
+   if(["embed","shorts","live"].includes(p[0])) return p[1]||null;
+  }
+ }catch(e){}
+ return null;
+}
+document.getElementById("playVideo").onclick=()=>{
+ const id=extractVideoId(document.getElementById("videoUrl").value);
+ if(!id || !/^[a-zA-Z0-9_-]{11}$/.test(id)){alert("Enter a valid YouTube video URL or 11-character video ID.");return;}
+ document.getElementById("playerWrap").style.display="block";
+ document.getElementById("ytPlayer").src="https://www.youtube-nocookie.com/embed/"+id+"?autoplay=1&playsinline=1";
+ document.getElementById("playerWrap").scrollIntoView({behavior:"smooth",block:"center"});
+};
+document.getElementById("openYT").onclick=()=>{window.location.href="https://www.youtube.com"};document.getElementById("mic").onclick=()=>{window.location.href="https://www.youtube.com"};document.getElementById("voice").onclick=()=>{window.location.href="https://www.youtube.com"};document.querySelectorAll(".nav").forEach(n=>n.onclick=()=>{if(n.dataset.tab==="Shorts")ytSearch("YouTube Shorts");else if(n.dataset.tab==="Subscriptions")window.location.href="https://www.youtube.com/feed/subscriptions";else if(n.dataset.tab==="You")window.location.href="https://www.youtube.com/account";else window.location.href="https://www.youtube.com"});drawChips();drawVideos();
 </script></body></html>
